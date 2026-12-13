@@ -25,10 +25,8 @@ Built by **Syed Muhammad Hamza**
 
 - [Overview](#overview)
 - [What I Built](#what-i-built)
-- [Screenshots](#screenshots)
 - [Features](#features)
 - [Tech Stack & Tools](#tech-stack--tools)
-- [Architecture](#architecture)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
 - [Credentials & Security](#credentials--security)
@@ -65,15 +63,6 @@ This is an end-to-end front-end project that I designed and implemented solo:
 - **Visualization** — 12+ Chart.js charts with a destroy-and-recreate lifecycle to avoid canvas leaks on re-render.
 - **Demo mode** — deterministic sample data that exercises every tab for portfolio reviewers.
 
-## Screenshots
-
-Demo mode — no account or credentials required:
-
-<p align="center">
-  <img src="docs/screenshots/dashboard-overview.png" alt="Dashboard overview with KPIs and revenue charts" width="420">
-  <img src="docs/screenshots/dashboard-suggestions.png" alt="Prioritized optimization suggestions tab" width="420">
-</p>
-
 ## Features
 
 | Feature | Description |
@@ -105,37 +94,6 @@ Demo mode — no account or credentials required:
 | Tooling | **Git, GitHub CLI, Python 3 `http.server` / VS Code Live Server** | Version control and local development |
 
 No frameworks, no build step, no npm install — open the page and it runs.
-
-## Architecture
-
-Everything runs client-side. The browser holds the OAuth access token in memory, sends it as a bearer token to the AdMob API, and renders the returned report rows — no intermediate server ever sees your credentials.
-
-```mermaid
-flowchart LR
-    U[User / Browser] -->|"Publisher ID + Client ID"| AUTH[Google Identity Services<br/>OAuth 2.0 token client]
-    AUTH -->|"access token<br/>admob.readonly"| API[Google AdMob API v1]
-    API -->|"network + mediation<br/>JSON report rows"| PIPE[Data Pipeline]
-    PIPE --> KPI[KPI Engine]
-    PIPE --> MED[Mediation & Waterfall Builder]
-    PIPE --> DIAG[Diagnostics Engine]
-    KPI --> RENDER[Renderers]
-    MED --> RENDER
-    DIAG -->|"problems + suggestions"| RENDER
-    RENDER -->|"Chart.js + DOM"| UI[Six-Tab Dashboard UI]
-    UI -->|"optional AI insight"| AI[Anthropic Messages API]
-    AI -.->|"fallback: rule-based summary"| UI
-```
-
-**Data flow**
-
-1. `connectAdMob()` validates inputs, obtains a token via `getGoogleAccessToken()`, then calls `fetchLiveAdMobData()`.
-2. Three reports are requested in parallel — daily trend (`DATE`), per-unit (`AD_UNIT`), and mediation (`AD_SOURCE`).
-3. `parseReportRows()` tolerates inconsistent API response shapes; metric helpers convert strings to numbers.
-4. Revenue is normalized between network and mediation totals, then KPIs are computed (`assets/js/app.js:185`).
-5. `generateDiagnostics()` ranks low-fill units and builds problem cards plus optimization suggestions (`assets/js/app.js:432`).
-6. `renderDashboard()` drives KPI cards, tables, mediation panels and all Chart.js charts (`assets/js/app.js:562`).
-
-A deeper write-up — module map, KPI formulas, API request shapes, error handling and limitations — lives in [docs/PROJECT_DOCUMENTATION.md](docs/PROJECT_DOCUMENTATION.md).
 
 ## Project Structure
 
