@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AdMob Analytics Pro — Google AdMob Publisher Dashboard</title>
+<meta name="description" content="A zero-dependency, single-page analytics dashboard for Google AdMob publishers: live reporting, mediation waterfall analysis, revenue KPIs, problem detection and optimization suggestions.">
+<meta name="author" content="Syed Muhammad Hamza">
+<meta name="keywords" content="AdMob, AdMob API, analytics dashboard, mediation, eCPM, fill rate, Chart.js, Google OAuth">
+<meta property="og:title" content="AdMob Analytics Pro">
+<meta property="og:description" content="Zero-dependency AdMob analytics dashboard with live API reporting, mediation insights and optimization suggestions.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f8ef7'/><text x='16' y='23' font-size='18' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>A</text></svg>">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo">A</div>
+    <div>
+      <div class="header-title">AdMob Analytics Pro</div>
+      <div class="header-sub" id="headerSub">Connect your account to begin</div>
+    </div>
+  </div>
+  <div id="headerStatus" style="display:none">
+    <div class="status-badge"><div class="status-dot"></div> Live Data</div>
+  </div>
+</div>
+
+<div id="loadingOverlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text" id="loadingText">Connecting to AdMob API...</div>
+</div>
+
+<!-- AUTH SCREEN -->
+<div id="authScreen" class="auth-screen">
+  <div class="auth-card">
+    <div class="auth-icon">📊</div>
+    <h2>Connect AdMob Account</h2>
+    <p>Enter your Google Cloud Console credentials to fetch live AdMob data including mediation performance, revenue analytics, and AI-powered insights.</p>
+    <div id="errorMsg" class="error-msg"></div>
+    <div class="input-group">
+      <label>Publisher ID</label>
+      <input type="text" id="publisherId" placeholder="pub-XXXXXXXXXXXXXXXX" />
+    </div>
+    <div class="input-group">
+      <label>OAuth Client ID (Cloud Console)</label>
+      <input type="text" id="clientId" placeholder="XXXXXXXX.apps.googleusercontent.com" />
+    </div>
+    <div class="input-group">
+      <label>Client Secret (Optional)</label>
+      <input type="password" id="clientSecret" placeholder="Not required for browser OAuth flow" />
+    </div>
+    <div class="input-group" style="align-items:center;display:flex;gap:10px;">
+      <input type="checkbox" id="rememberCreds" style="transform:scale(1.05);margin:0;" />
+      <label for="rememberCreds" style="margin:0;font-size:13px;color:var(--text2);">Remember credentials</label>
+    </div>
+    <button class="btn-primary" id="connectBtn" onclick="connectAdMob()">
+      <span id="connectLabel">Connect & Analyze</span>
+    </button>
+    <button class="demo-btn" onclick="loadDemoData()">Load Demo Data (No credentials needed)</button>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" style="display:none">
+  <div class="nav">
+    <div class="nav-tab active" onclick="showTab('overview')">📊 Overview</div>
+    <div class="nav-tab" onclick="showTab('revenue')">💰 Revenue</div>
+    <div class="nav-tab" onclick="showTab('adunits')">📱 Ad Units</div>
+    <div class="nav-tab" onclick="showTab('mediation')">🔀 Mediation</div>
+    <div class="nav-tab" onclick="showTab('problems')">⚠️ Problems</div>
+    <div class="nav-tab" onclick="showTab('suggestions')">🚀 Suggestions</div>
+  </div>
+
+  <div class="content">
+
+    <!-- OVERVIEW TAB -->
+    <div id="tab-overview" class="tab-content active">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+        <div>
+          <div class="section-title">Dashboard Overview</div>
+          <div class="section-sub" id="overviewDateLabel">Loading...</div>
+        </div>
+        <div class="date-picker">
+          <label for="dashboardStartDate" class="section-sub" style="margin-right:8px; color:var(--text2); font-size:13px;">Start Date:</label>
+          <input type="date" id="dashboardStartDate" class="date-btn" style="padding:6px 12px;font-size:12px;" onchange="onDashboardDateRangeChange()" />
+          <label for="dashboardEndDate" class="section-sub" style="margin:0 8px 0 16px; color:var(--text2); font-size:13px;">End Date:</label>
+          <input type="date" id="dashboardEndDate" class="date-btn" style="padding:6px 12px;font-size:12px;" onchange="onDashboardDateRangeChange()" />
+        </div>
+        <button class="ai-analyze-btn" onclick="runAIAnalysis()">✨ Run AI Analysis</button>
+      </div>
+      
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="insight-box" id="insightBox" style="display:none">
+        <p id="insightText"></p>
+      </div>
+
+      <div class="grid-2">
+        <div class="chart-card full">
+          <div class="card-header">
+            <div><div class="card-title">Daily Revenue & eCPM Trend</div><div class="card-sub" id="trendSubtitle">Dashboard performance</div></div>
+          </div>
+          <div class="chart-wrap" style="height:260px"><canvas id="revenueChart" role="img" aria-label="Daily revenue and eCPM trend chart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">Revenue by Ad Format</div><div class="card-sub">Share breakdown</div></div></div>
+          <div class="chart-wrap" style="height:200px"><canvas id="formatChart" role="img" aria-label="Revenue by ad format"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">Fill Rate by Platform</div><div class="card-sub">iOS vs Android</div></div></div>
+          <div class="chart-wrap" style="height:200px"><canvas id="platformChart" role="img" aria-label="Fill rate by platform"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REVENUE TAB -->
+    <div id="tab-revenue" class="tab-content">
+      <div class="section-title" style="margin-bottom:4px">Revenue Analytics</div>
+      <div class="section-sub">Deep dive into earnings breakdown and trends</div>
+
+      <div class="kpi-grid" id="revKpiGrid"></div>
+
+      <div class="grid-2">
+        <div class="chart-card full">
+          <div class="card-header"><div><div class="card-title">Revenue Breakdown by Ad Type</div></div></div>
+          <div class="chart-wrap" style="height:280px"><canvas id="revBreakdownChart" role="img" aria-label="Revenue breakdown by ad type"></canvas></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">eCPM Trend</div><div class="card-sub">Effective cost per thousand</div></div></div>
+          <div class="chart-wrap" style="height:200px"><canvas id="ecpmChart" role="img" aria-label="eCPM trend"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">Impressions & Clicks</div></div></div>
+          <div class="chart-wrap" style="height:200px"><canvas id="impClickChart" role="img" aria-label="Impressions and clicks"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AD UNITS TAB -->
+    <div id="tab-adunits" class="tab-content">
+      <div class="section-title" style="margin-bottom:4px">Ad Unit Performance</div>
+      <div class="section-sub">Per-unit revenue, eCPM, fill rate, and CTR breakdown</div>
+      <div class="chart-card" style="margin-bottom:16px">
+        <div class="table-wrap">
+          <table id="adUnitsTable">
+            <thead><tr><th>Ad Unit</th><th>Format</th><th>Revenue</th><th>eCPM</th><th>Fill Rate</th><th>CTR</th><th>Impressions</th><th>Status</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">Revenue per Ad Unit</div></div></div>
+          <div id="unitRevChartWrap" class="chart-wrap" style="height:220px"><canvas id="unitRevChart" role="img" aria-label="Revenue per ad unit"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">eCPM Comparison</div></div></div>
+          <div class="chart-wrap" style="height:220px"><canvas id="unitEcpmChart" role="img" aria-label="eCPM per unit"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MEDIATION TAB -->
+    <div id="tab-mediation" class="tab-content">
+      <div class="section-title" style="margin-bottom:4px">Mediation Analytics</div>
+      <div class="section-sub">Network performance, waterfall analysis, and fill rate optimization</div>
+      <div class="kpi-grid" id="medKpiGrid"></div>
+      <div class="grid-2">
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">Network Revenue Share</div><div class="card-sub">By mediation source</div></div></div>
+          <div id="medSources" style="padding-top:4px"></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">eCPM by Network</div><div class="card-sub">Comparative analysis</div></div></div>
+          <div class="chart-wrap" style="height:200px"><canvas id="medEcpmChart" role="img" aria-label="eCPM by mediation network"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-card" style="margin-bottom:16px">
+        <div class="card-header"><div><div class="card-title">Waterfall Order Analysis</div><div class="card-sub">Current vs optimal floor prices</div></div></div>
+        <div id="waterfallList"></div>
+      </div>
+      <div class="grid-2">
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">Fill Rate by Network</div></div></div>
+          <div class="chart-wrap" style="height:200px"><canvas id="medFillChart" role="img" aria-label="Fill rate by network"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-header"><div><div class="card-title">Network Latency (ms)</div><div class="card-sub">Lower is better</div></div></div>
+          <div class="chart-wrap" style="height:200px"><canvas id="medLatencyChart" role="img" aria-label="Network latency"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROBLEMS TAB -->
+    <div id="tab-problems" class="tab-content">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+        <div class="section-title">Detected Problems</div>
+        <div id="problemCount" class="badge badge-red" style="font-size:13px;padding:4px 12px"></div>
+      </div>
+      <div class="section-sub">Issues actively reducing your revenue — ranked by impact</div>
+      <div class="problems-grid" id="problemsList"></div>
+    </div>
+
+    <!-- SUGGESTIONS TAB -->
+    <div id="tab-suggestions" class="tab-content">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+        <div class="section-title">Revenue Optimization Suggestions</div>
+        <div class="badge badge-green" style="font-size:13px;padding:4px 12px" id="potentialLift"></div>
+      </div>
+      <div class="section-sub">AI-analyzed, prioritized action items to maximize your AdMob revenue</div>
+      <div class="suggestions-list" id="suggestionsList"></div>
+    </div>
+
+  </div>
+</div>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>

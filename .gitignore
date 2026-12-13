@@ -1,0 +1,16 @@
+# Local credential notes — NEVER commit these
+Details.txt
+credentials.txt
+.env
+.env.*
+*.secret
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Logs and dependencies
+*.log
+node_modules/
